@@ -145,6 +145,8 @@ Like prow's [`dco`](https://github.com/kubernetes-sigs/prow/tree/main/pkg/plugin
 
 ## Troubleshooting
 
+- `Resource not accessible by integration` on PRs from forks
+    On the `pull_request` event GitHub gives runs for PRs from forks a read-only `GITHUB_TOKEN` and no secrets, so the bot can neither comment, label nor request reviewers; it stops with an error saying so. Trigger the bot with the `pull_request_target` event instead, as [examples/ci-bot.yml](examples/ci-bot.yml) does. The bot itself never runs the PR's code; do not add steps that check out and run it in that workflow.
 - Changes to `.github/workflows/**`
     The default `${{ secrets.GITHUB_TOKEN }}` cannot be granted the `workflows` permission (it is not in the [`permissions` block](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)), so GitHub refuses any merge or push from it that changes a workflow file: [`/merge`](plugins/merge/README.md) and auto-merge fail, and [`/cherry-pick`](plugins/cherry-pick/README.md) cannot push its branch. The bot's reply names the workflow files when this is the cause. Set `GH_TOKEN` to a PAT with the `workflow` scope or to a GitHub App token with `workflows: write` (see `BOT_LOGIN` below), or merge or cherry-pick such PRs manually.
 - Workflows not firing after bot merges, or a PR opened by the bot (e.g. by `/cherry-pick`) getting no labels
