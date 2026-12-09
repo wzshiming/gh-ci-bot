@@ -23,6 +23,9 @@
 # (sync_auto_merge), so a qualifying PR is merged no matter which
 # command, sync or UI action removed its last blocker; issue events
 # never run the check.
+#
+# A pull_request run for a PR from a fork only gets a read-only token, so
+# it stops early with an explanation pointing at pull_request_target.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
@@ -207,3 +210,39 @@ log_has "issue -R wzshiming/example view 1 --json labels"
 log_lacks "gh pr"
 assert_out_lacks "Auto-merging."
 assert_out_lacks "Skipping auto-merge."
+
+begin_case "a pull_request event from a fork fails fast with a read-only token explanation"
+export TYPE="created"
+export REVIEWERS="carol"
+export GITHUB_EVENT_NAME="pull_request"
+export GITHUB_REPOSITORY="wzshiming/example"
+export GITHUB_EVENT_PATH="${CASE_DIR}/event.json"
+echo '{"pull_request": {"head": {"repo": {"full_name": "alice/example"}}}}' >"${GITHUB_EVENT_PATH}"
+run "${ENTRYPOINT}"
+assert_status 1
+assert_out_has "::error::This run was triggered by the \`pull_request\` event for a PR from the fork alice/example"
+assert_out_has "\`pull_request_target\`"
+log_lacks "--add-reviewer"
+log_lacks "comment"
+
+begin_case "a pull_request event from the same repository runs normally"
+export TYPE="unlabeled"
+export GITHUB_EVENT_NAME="pull_request"
+export GITHUB_REPOSITORY="wzshiming/example"
+export GITHUB_EVENT_PATH="${CASE_DIR}/event.json"
+echo '{"pull_request": {"head": {"repo": {"full_name": "wzshiming/example"}}}}' >"${GITHUB_EVENT_PATH}"
+mklabels
+run "${ENTRYPOINT}"
+assert_status 0
+assert_out_lacks "::error::"
+
+begin_case "a pull_request_target event from a fork runs normally"
+export TYPE="unlabeled"
+export GITHUB_EVENT_NAME="pull_request_target"
+export GITHUB_REPOSITORY="wzshiming/example"
+export GITHUB_EVENT_PATH="${CASE_DIR}/event.json"
+echo '{"pull_request": {"head": {"repo": {"full_name": "alice/example"}}}}' >"${GITHUB_EVENT_PATH}"
+mklabels
+run "${ENTRYPOINT}"
+assert_status 0
+assert_out_lacks "::error::"

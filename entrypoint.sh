@@ -32,6 +32,25 @@ function check_args() {
     fi
 }
 
+# check_event fails fast when the run can write nothing: on the
+# pull_request event GitHub gives PRs from forks a read-only GITHUB_TOKEN
+# (and no secrets), so every comment, label and reviewer request would be
+# refused with "Resource not accessible by integration".
+function check_event() {
+    if [[ "${GITHUB_EVENT_NAME:-}" != "pull_request" || ! -f "${GITHUB_EVENT_PATH:-}" ]]; then
+        return 0
+    fi
+
+    local head_repo
+    head_repo="$(jq -r '.pull_request.head.repo.full_name // empty' "${GITHUB_EVENT_PATH}")"
+    if [[ -z "${head_repo}" || "${head_repo}" == "${GITHUB_REPOSITORY:-${GH_REPOSITORY}}" ]]; then
+        return 0
+    fi
+
+    echo "::error::This run was triggered by the \`pull_request\` event for a PR from the fork ${head_repo}, for which GitHub only grants a read-only GITHUB_TOKEN, so the bot cannot comment, label or request reviewers. Trigger the bot with the \`pull_request_target\` event instead, see https://github.com/wzshiming/gh-ci-bot/blob/master/examples/ci-bot.yml"
+    exit 1
+}
+
 # apply_owners_labels applies the labels declared in the OWNERS files of
 # the changed directories to the PR, mirroring prow's owners-label plugin.
 # Requires OWNERS_LABELS (exported by load_owners_for_pr).
@@ -211,5 +230,7 @@ function main() {
 }
 
 check_args
+
+check_event
 
 main
