@@ -218,9 +218,10 @@ jobs:
             echo "::error::PR #${number} does not come from ${HEAD_REPOSITORY}"
             exit 1
           fi
-          # A later push runs its own synchronize event, but only the opened
-          # event greets the author, so it is never skipped as stale.
-          if [[ "${action}" != "opened" && "$(jq -r '.head.sha' <<<"${pr}")" != "${HEAD_SHA}" ]]; then
+          # A later push runs its own synchronize event, but only opened and
+          # ready_for_review request reviewers (and opened greets the
+          # author), so those two are never skipped as stale.
+          if [[ "${action}" != "opened" && "${action}" != "ready_for_review" && "$(jq -r '.head.sha' <<<"${pr}")" != "${HEAD_SHA}" ]]; then
             echo "::notice::PR #${number} is no longer at ${HEAD_SHA}, skipping the stale event"
             exit 0
           fi
