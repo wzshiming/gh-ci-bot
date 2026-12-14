@@ -6,7 +6,12 @@ It supports [Kubernetes Prow](https://github.com/kubernetes-sigs/prow) [OWNERS](
 
 ## Getting Started
 
-Copy [examples/ci-bot.yml](examples/ci-bot.yml) into the `.github/workflows/` directory of your repository, then adjust the environment variables in it: the plugins enabled for each permission tier, the `REVIEWERS`/`APPROVERS`/`MAINTAINERS` lists, and feature toggles. Everything is configured through environment variables in that single workflow file; the action itself needs no inputs.
+Copy [examples/ci-bot.yml](examples/ci-bot.yml) and [examples/ci-bot-pr.yml](examples/ci-bot-pr.yml) into the `.github/workflows/` directory of your repository, then adjust the environment variables in it: the plugins enabled for each permission tier, the `REVIEWERS`/`APPROVERS`/`MAINTAINERS` lists, and feature toggles. Everything is configured through environment variables in that single workflow file; the action itself needs no inputs.
+
+GitHub [blocks `pull_request_target` by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target), so PR events reach the bot in two steps: `ci-bot-pr.yml` runs on `pull_request` with no permissions and only records the event's action and PR number as an artifact, and `ci-bot.yml` handles it on `workflow_run`, with a write token. The record comes from the PR's own copy of `ci-bot-pr.yml`, so `ci-bot.yml` only accepts known actions and a numeric PR number, checks that the PR comes from the repository that ran the workflow, skips events (other than `opened` and `ready_for_review`) for a commit that is no longer the PR's head, and loads everything else from the API. `workflow_run` only fires for workflows on the default branch, so the setup takes effect once both files are merged there. Compared to `pull_request_target`:
+
+- The bot reacts to a first-time contributor's PR only after a maintainer approves its workflow runs, and not at all to a PR with merge conflicts, on which GitHub runs no `pull_request` workflow, until they are resolved. Until then a push does not remove the `lgtm` label either, so check the latest commits before approving such a PR.
+- A PR can fake or drop its own events only by changing a workflow file, which the default `GITHUB_TOKEN` can never merge (see [Troubleshooting](#troubleshooting)); setting `GH_TOKEN` to a PAT or a GitHub App token with `workflows: write` removes this protection.
 
 ## Commands
 
@@ -146,7 +151,7 @@ Like prow's [`dco`](https://github.com/kubernetes-sigs/prow/tree/main/pkg/plugin
 ## Troubleshooting
 
 - `Resource not accessible by integration` on PRs from forks
-    On the `pull_request` event GitHub gives runs for PRs from forks a read-only `GITHUB_TOKEN` and no secrets, so the bot can neither comment, label nor request reviewers; it stops with an error saying so. Trigger the bot with the `pull_request_target` event instead, as [examples/ci-bot.yml](examples/ci-bot.yml) does. The bot itself never runs the PR's code; do not add steps that check out and run it in that workflow.
+    On the `pull_request` event GitHub gives runs for PRs from forks a read-only `GITHUB_TOKEN` and no secrets, so the bot can neither comment, label nor request reviewers; it stops with an error saying so. Record PR events with an unprivileged `pull_request` workflow and handle them on `workflow_run` instead, as [examples/ci-bot-pr.yml](examples/ci-bot-pr.yml) and [examples/ci-bot.yml](examples/ci-bot.yml) do (see [Getting Started](#getting-started)). The bot itself never runs the PR's code; do not add steps that check out and run it in the `workflow_run` workflow.
 - Changes to `.github/workflows/**`
     The default `${{ secrets.GITHUB_TOKEN }}` cannot be granted the `workflows` permission (it is not in the [`permissions` block](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)), so GitHub refuses any merge or push from it that changes a workflow file: [`/merge`](plugins/merge/README.md) and auto-merge fail, and [`/cherry-pick`](plugins/cherry-pick/README.md) cannot push its branch. The bot's reply names the workflow files when this is the cause. Set `GH_TOKEN` to a PAT with the `workflow` scope or to a GitHub App token with `workflows: write` (see `BOT_LOGIN` below), or merge or cherry-pick such PRs manually.
 - Workflows not firing after bot merges, or a PR opened by the bot (e.g. by `/cherry-pick`) getting no labels
