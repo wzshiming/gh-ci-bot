@@ -25,7 +25,7 @@
 # never run the check.
 #
 # A pull_request run for a PR from a fork only gets a read-only token, so
-# it stops early with an explanation pointing at pull_request_target.
+# it stops early with an explanation pointing at the workflow_run setup.
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
@@ -221,7 +221,7 @@ echo '{"pull_request": {"head": {"repo": {"full_name": "alice/example"}}}}' >"${
 run "${ENTRYPOINT}"
 assert_status 1
 assert_out_has "::error::This run was triggered by the \`pull_request\` event for a PR from the fork alice/example"
-assert_out_has "\`pull_request_target\`"
+assert_out_has "\`workflow_run\`"
 log_lacks "--add-reviewer"
 log_lacks "comment"
 

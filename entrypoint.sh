@@ -47,7 +47,7 @@ function check_event() {
         return 0
     fi
 
-    echo "::error::This run was triggered by the \`pull_request\` event for a PR from the fork ${head_repo}, for which GitHub only grants a read-only GITHUB_TOKEN, so the bot cannot comment, label or request reviewers. Trigger the bot with the \`pull_request_target\` event instead, see https://github.com/wzshiming/gh-ci-bot/blob/master/examples/ci-bot.yml"
+    echo "::error::This run was triggered by the \`pull_request\` event for a PR from the fork ${head_repo}, for which GitHub only grants a read-only GITHUB_TOKEN, so the bot cannot comment, label or request reviewers. Record PR events in an unprivileged \`pull_request\` workflow and handle them on \`workflow_run\` instead, see https://github.com/wzshiming/gh-ci-bot/blob/master/examples/ci-bot-pr.yml and https://github.com/wzshiming/gh-ci-bot/blob/master/examples/ci-bot.yml"
     exit 1
 }
 
